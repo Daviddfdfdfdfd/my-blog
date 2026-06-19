@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Давид — Эдиты на заказ | Video Editor</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.157.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.157.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+
+:root{
+  --bg-primary:#0a0a1a;
+  --bg-secondary:#12122a;
+  --bg-card:#1a1a3a;
+  --bg-card-hover:#22224a;
+  --text-primary:#f0f0ff;
+  --text-secondary:#8888bb;
+  --text-muted:#555577;
+  --accent-pink:#ff00ff;
+  --accent-cyan:#00ffff;
+  --accent-purple:#7b2ffc;
+  --accent-pink-dim:#ff44aa;
+  --border-color:rgba(255,0,255,0.2);
+  --glow-pink:0 0 20px rgba(255,0,255,0.3);
+  --glow-cyan:0 0 20px rgba(0,255,255,0.3);
+  --glow-purple:0 0 20px rgba(123,47,252,0.3);
+  --nav-bg:rgba(10,10,26,0.85);
+  --section-bg:rgba(10,10,26,0.5);
+  --shadow-color:rgba(255,0,255,0.15);
+  --gradient-main:linear-gradient(135deg,#ff00ff,#7b2ffc,#00ffff);
+  --gradient-text:linear-gradient(90deg,#ff00ff,#00ffff);
+  scrollbar-color:var(--accent-pink) var(--bg-secondary)
+}
+[data-theme="light"]{
+  --bg-primary:#f0f0ff;
+  --bg-secondary:#e0e0f0;
+  --bg-card:#ffffff;
+  --bg-card-hover:#f5f5ff;
+  --text-primary:#1a1a2e;
+  --text-secondary:#555577;
+  --text-muted:#8888aa;
+  --accent-pink:#d400d4;
+  --accent-cyan:#009999;
+  --accent-purple:#5a1fb0;
+  --accent-pink-dim:#cc3388;
+  --border-color:rgba(212,0,212,0.15);
+  --glow-pink:0 0 20px rgba(212,0,212,0.15);
+  --glow-cyan:0 0 20px rgba(0,153,153,0.15);
+  --glow-purple:0 0 20px rgba(90,31,176,0.15);
+  --nav-bg:rgba(240,240,255,0.85);
+  --section-bg:rgba(240,240,255,0.5);
+  --shadow-color:rgba(212,0,212,0.1);
+  --gradient-main:linear-gradient(135deg,#d400d4,#5a1fb0,#009999);
+  --gradient-text:linear-gradient(90deg,#d400d4,#009999);
+  scrollbar-color:var(--accent-pink) var(--bg-secondary)
+}
+
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+  background:var(--bg-primary);
+  color:var(--text-primary);
+  line-height:1.6;
+  overflow-x:hidden;
+  transition:background .4s,color .4s
+}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-track{background:var(--bg-secondary)}
+::-webkit-scrollbar-thumb{background:var(--accent-pink);border-radius:4px}
+
+/* Loading Spinner */
+#loader{
+  position:fixed;inset:0;z-index:99999;
+  background:var(--bg-primary);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:24px;
+  transition:opacity .6s,visibility .6s
+}
+#loader.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.spinner{
+  width:60px;height:60px;
+  border:3px solid var(--bg-card);
+  border-top-color:var(--accent-pink);
+  border-right-color:var(--accent-cyan);
+  border-radius:50%;
+  animation:spin 1s linear infinite
+}
+.spinner-text{
+  font-family:'Courier New',monospace;
+  font-size:14px;letter-spacing:4px;
+  background:var(--gradient-text);
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+  animation:pulseText 1.5s ease-in-out infinite
+}
+
+/* Noise & Scanline Overlays */
+#noise-overlay{
+  position:fixed;inset:0;z-index:9997;
+  pointer-events:none;opacity:.035;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat:repeat;background-size:256px 256px
+}
+#scanline-overlay{
+  position:fixed;inset:0;z-index:9996;
+  pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px);
+  background-size:100% 4px
+}
+
+/* Navbar */
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:10000;
+  background:var(--nav-bg);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border-color);
+  padding:0 24px;
+  height:64px;
+  display:flex;align-items:center;justify-content:space-between;
+  transition:background .4s,border-color .4s
+}
+.nav-logo{
+  display:flex;align-items:center;gap:10px;
+  font-weight:700;font-size:18px;
+  text-decoration:none;color:var(--text-primary)
+}
+.nav-logo svg{width:32px;height:32px;animation:pulseNeon 2s ease-in-out infinite}
+.nav-links{display:flex;gap:6px;list-style:none}
+.nav-links a{
+  color:var(--text-secondary);
+  text-decoration:none;font-size:14px;font-weight:500;
+  padding:8px 16px;border-radius:8px;
+  transition:all .3s;position:relative
+}
+.nav-links a:hover,.nav-links a.active{
+  color:var(--accent-pink);
+  background:rgba(255,0,255,.08)
+}
+.nav-links a.active::after{
+  content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);
+  width:20px;height:2px;background:var(--accent-pink);
+  border-radius:2px;box-shadow:var(--glow-pink)
+}
+.theme-toggle{
+  background:none;border:1px solid var(--border-color);cursor:pointer;
+  width:38px;height:38px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;color:var(--text-primary);
+  transition:all .3s;
+  margin-left:12px
+}
+.theme-toggle:hover{
+  border-color:var(--accent-pink);
+  box-shadow:var(--glow-pink)
+}
+.hamburger{
+  display:none;background:none;border:none;cursor:pointer;
+  flex-direction:column;gap:5px;padding:4px
+}
+.hamburger span{
+  display:block;width:24px;height:2px;
+  background:var(--text-primary);border-radius:2px;
+  transition:all .3s
+}
+
+/* Sections */
+.section{
+  min-height:100vh;padding:100px 24px 60px;
+  display:none;position:relative
+}
+.section.active{display:block}
+.section-header{
+  text-align:center;margin-bottom:50px
+}
+.section-header h2{
+  font-size:clamp(28px,5vw,48px);
+  background:var(--gradient-text);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+  margin-bottom:12px;text-transform:uppercase;letter-spacing:2px
+}
+.section-header p{
+  color:var(--text-secondary);font-size:16px;max-width:500px;margin:0 auto
+}
+.container{max-width:1200px;margin:0 auto;width:100%}
+
+/* Home */
+#home.active{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  text-align:center;padding-top:64px;overflow:hidden
+}
+#three-container{
+  position:absolute;inset:0;z-index:0
+}
+#home .container{position:relative;z-index:1}
+.home-badge{
+  display:inline-block;
+  padding:6px 20px;border-radius:20px;
+  border:1px solid var(--accent-cyan);
+  color:var(--accent-cyan);font-size:13px;letter-spacing:3px;text-transform:uppercase;
+  margin-bottom:24px;font-family:'Courier New',monospace;
+  animation:fadeInUp .8s ease .2s both;
+  box-shadow:0 0 15px rgba(0,255,255,.15)
+}
+.home-title{
+  font-size:clamp(40px,10vw,100px);font-weight:900;
+  line-height:1.1;margin-bottom:16px;
+  animation:fadeInUp .8s ease .4s both
+}
+.home-title .glitch{
+  background:var(--gradient-text);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text
+}
+.home-subtitle{
+  font-size:clamp(16px,2.5vw,24px);
+  color:var(--text-secondary);margin-bottom:32px;
+  font-weight:300;letter-spacing:1px;
+  animation:fadeInUp .8s ease .6s both
+}
+.home-subtitle span{
+  color:var(--accent-pink-dim);
+  -webkit-text-fill-color:var(--accent-pink-dim)
+}
+.home-cta{
+  display:inline-flex;align-items:center;gap:12px;
+  padding:16px 40px;border-radius:12px;
+  background:var(--gradient-main);
+  color:#fff;font-size:16px;font-weight:600;
+  text-decoration:none;border:none;cursor:pointer;
+  transition:all .3s;position:relative;overflow:hidden;
+  animation:fadeInUp .8s ease .8s both
+}
+.home-cta:hover{
+  transform:translateY(-3px);
+  box-shadow:var(--glow-pink),0 8px 30px rgba(255,0,255,.2)
+}
+.home-cta::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);
+  transform:translateX(-100%);transition:transform .6s
+}
+.home-cta:hover::before{transform:translateX(100%)}
+
+/* Floating SVG */
+.floating-svg{
+  position:absolute;width:120px;height:120px;
+  right:10%;top:20%;
+  animation:float 6s ease-in-out infinite;
+  opacity:.15;pointer-events:none
+}
+.floating-svg svg{width:100%;height:100%}
+
+/* About */
+#about{background:var(--section-bg)}
+.about-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:48px;
+  align-items:start
+}
+.about-text p{
+  color:var(--text-secondary);margin-bottom:16px;font-size:16px
+}
+.about-text p strong{color:var(--text-primary)}
+.about-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:32px
+}
+.stat-card{
+  background:var(--bg-card);border:1px solid var(--border-color);
+  border-radius:12px;padding:20px;text-align:center;
+  transition:all .3s
+}
+.stat-card:hover{
+  border-color:var(--accent-pink);
+  box-shadow:var(--glow-pink);transform:translateY(-2px)
+}
+.stat-number{
+  font-size:28px;font-weight:800;
+  background:var(--gradient-text);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text
+}
+.stat-label{font-size:12px;color:var(--text-secondary);margin-top:4px;text-transform:uppercase;letter-spacing:1px}
+
+.about-tools{
+  background:var(--bg-card);border:1px solid var(--border-color);
+  border-radius:16px;padding:32px
+}
+.about-tools h3{
+  margin-bottom:20px;font-size:18px;color:var(--accent-pink-dim)
+}
+.tools-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:12px
+}
+.tool-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:8px;
+  background:var(--bg-secondary);border:1px solid var(--border-color);
+  transition:all .3s;font-size:14px;color:var(--text-secondary)
+}
+.tool-item:hover{
+  border-color:var(--accent-cyan);
+  box-shadow:var(--glow-cyan);transform:translateX(4px);
+  color:var(--text-primary)
+}
+.tool-item .icon{font-size:20px}
+
+/* Services */
+.services-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px
+}
+.service-card{
+  background:var(--bg-card);border:1px solid var(--border-color);
+  border-radius:16px;padding:32px 24px;
+  transition:all .4s;position:relative;overflow:hidden
+}
+.service-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:3px;
+  background:var(--gradient-main);opacity:0;
+  transition:opacity .4s
+}
+.service-card:hover::before{opacity:1}
+.service-card:hover{
+  border-color:var(--accent-pink);transform:translateY(-6px);
+  box-shadow:var(--glow-pink),0 12px 40px rgba(255,0,255,.08)
+}
+.service-icon{
+  font-size:36px;margin-bottom:16px;display:block
+}
+.service-card h3{
+  font-size:18px;margin-bottom:10px;
+  color:var(--text-primary)
+}
+.service-card p{
+  font-size:14px;color:var(--text-secondary);line-height:1.7
+}
+.service-tag{
+  display:inline-block;margin-top:16px;
+  padding:4px 12px;border-radius:6px;
+  font-size:11px;font-family:'Courier New',monospace;
+  background:rgba(255,0,255,.1);color:var(--accent-pink);
+  letter-spacing:1px
+}
+
+/* Portfolio */
+#portfolio{background:var(--section-bg)}
+.portfolio-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px
+}
+.portfolio-item{
+  position:relative;border-radius:16px;overflow:hidden;
+  border:1px solid var(--border-color);
+  background:var(--bg-card);
+  transition:all .4s;aspect-ratio:16/9
+}
+.portfolio-item:hover{
+  border-color:var(--accent-cyan);
+  box-shadow:var(--glow-cyan);transform:translateY(-4px)
+}
+.portfolio-thumb{
+  width:100%;height:100%;object-fit:cover;
+  transition:transform .6s;
+  display:flex;align-items:center;justify-content:center;
+  font-size:48px
+}
+.portfolio-item:hover .portfolio-thumb{transform:scale(1.05)}
+.portfolio-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(0deg,rgba(10,10,26,.95) 0%,rgba(10,10,26,.2) 100%);
+  display:flex;flex-direction:column;justify-content:flex-end;
+  padding:24px;opacity:0;transition:opacity .4s
+}
+.portfolio-item:hover .portfolio-overlay{opacity:1}
+.portfolio-overlay .cat{
+  font-size:11px;text-transform:uppercase;letter-spacing:2px;
+  color:var(--accent-cyan);margin-bottom:6px;
+  font-family:'Courier New',monospace
+}
+.portfolio-overlay h3{
+  font-size:18px;color:#fff;margin-bottom:4px
+}
+.portfolio-overlay p{
+  font-size:13px;color:rgba(255,255,255,.6)
+}
+.play-badge{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:56px;height:56px;border-radius:50%;
+  background:rgba(255,0,255,.3);backdrop-filter:blur(8px);
+  border:2px solid var(--accent-pink);
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;color:#fff;
+  transition:all .4s;opacity:0
+}
+.portfolio-item:hover .play-badge{
+  opacity:1;transform:translate(-50%,-50%) scale(1.1);
+  box-shadow:var(--glow-pink)
+}
+
+/* Contact */
+#contact{background:var(--section-bg)}
+.contact-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:48px
+}
+.contact-info h3{
+  font-size:22px;margin-bottom:16px
+}
+.contact-info p{
+  color:var(--text-secondary);margin-bottom:32px;font-size:15px
+}
+.social-links{
+  display:flex;flex-direction:column;gap:12px
+}
+.social-link{
+  display:flex;align-items:center;gap:14px;
+  padding:14px 20px;border-radius:12px;
+  background:var(--bg-card);border:1px solid var(--border-color);
+  color:var(--text-primary);text-decoration:none;
+  transition:all .3s;font-size:15px
+}
+.social-link:hover{
+  border-color:var(--accent-pink);
+  box-shadow:var(--glow-pink);transform:translateX(6px)
+}
+.social-link .s-icon{font-size:22px}
+.social-link .s-label{font-weight:600}
+.social-link .s-handle{color:var(--text-secondary);font-size:13px}
+
+.contact-form{
+  background:var(--bg-card);border:1px solid var(--border-color);
+  border-radius:16px;padding:32px
+}
+.contact-form h3{font-size:18px;margin-bottom:20px;color:var(--accent-pink-dim)}
+.form-group{margin-bottom:16px}
+.form-group label{
+  display:block;font-size:13px;color:var(--text-secondary);
+  margin-bottom:6px;font-weight:500
+}
+.form-group input,.form-group select,.form-group textarea{
+  width:100%;padding:12px 16px;border-radius:8px;
+  background:var(--bg-secondary);border:1px solid var(--border-color);
+  color:var(--text-primary);font-size:14px;font-family:inherit;
+  transition:all .3s;outline:none
+}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{
+  border-color:var(--accent-pink);box-shadow:var(--glow-pink)
+}
+.form-group textarea{min-height:120px;resize:vertical}
+.form-group select{appearance:none;cursor:pointer}
+.submit-btn{
+  width:100%;padding:14px;border:none;border-radius:10px;
+  background:var(--gradient-main);color:#fff;
+  font-size:15px;font-weight:600;cursor:pointer;
+  transition:all .3s
+}
+.submit-btn:hover{
+  transform:translateY(-2px);
+  box-shadow:var(--glow-pink)
+}
+
+/* Modal */
+#order-modal{
+  position:fixed;inset:0;z-index:10001;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.7);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  padding:24px
+}
+#order-modal.open{display:flex}
+.modal-content{
+  background:var(--bg-card);border:1px solid var(--accent-pink);
+  border-radius:20px;padding:40px;max-width:500px;width:100%;
+  position:relative;animation:modalIn .3s ease
+}
+@keyframes modalIn{
+  from{opacity:0;transform:scale(.9) translateY(20px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+.modal-close{
+  position:absolute;top:16px;right:16px;
+  background:none;border:none;color:var(--text-secondary);
+  font-size:24px;cursor:pointer;transition:color .3s;
+  width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:8px
+}
+.modal-close:hover{color:var(--accent-pink);background:rgba(255,0,255,.08)}
+.modal-content h2{
+  font-size:24px;margin-bottom:8px;
+  background:var(--gradient-text);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text
+}
+.modal-content p{
+  color:var(--text-secondary);font-size:14px;margin-bottom:24px
+}
+.modal-success{
+  display:none;flex-direction:column;align-items:center;gap:16px;
+  padding:40px 0;text-align:center
+}
+.modal-success.show{display:flex}
+.modal-success .check{
+  width:60px;height:60px;border-radius:50%;
+  background:var(--accent-cyan);display:flex;
+  align-items:center;justify-content:center;
+  font-size:28px;color:#fff;box-shadow:var(--glow-cyan)
+}
+
+/* Reveal Animation */
+.reveal{
+  opacity:0;transform:translateY(40px);
+  transition:opacity .7s ease,transform .7s ease
+}
+.reveal.visible{
+  opacity:1;transform:translateY(0)
+}
+
+/* Keyframes */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulseText{
+  0%,100%{opacity:1}
+  50%{opacity:.4}
+}
+@keyframes float{
+  0%,100%{transform:translateY(0) rotate(0deg)}
+  50%{transform:translateY(-20px) rotate(3deg)}
+}
+@keyframes pulseNeon{
+  0%,100%{opacity:.8;filter:drop-shadow(0 0 4px var(--accent-pink))}
+  50%{opacity:1;filter:drop-shadow(0 0 12px var(--accent-pink))}
+}
+@keyframes fadeInUp{
+  from{opacity:0;transform:translateY(30px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes glitch{
+  0%,100%{transform:translate(0)}
+  20%{transform:translate(-2px,2px)}
+  40%{transform:translate(2px,-2px)}
+  60%{transform:translate(-1px,-1px)}
+  80%{transform:translate(1px,1px)}
+}
+@keyframes glitchText{
+  0%,100%{clip-path:inset(0 0 0 0)}
+  10%{clip-path:inset(20% 0 60% 0)}
+  20%{clip-path:inset(60% 0 10% 0)}
+  30%{clip-path:inset(10% 0 50% 0)}
+  40%{clip-path:inset(40% 0 30% 0)}
+  50%{clip-path:inset(70% 0 20% 0)}
+}
+@keyframes glitchPink{
+  0%,100%{transform:translate(0)}
+  15%{transform:translate(-3px,0);opacity:.6}
+  30%{transform:translate(3px,0);opacity:.2}
+  45%{transform:translate(-2px,0);opacity:.8}
+  60%{transform:translate(1px,0);opacity:.4}
+}
+@keyframes glitchCyan{
+  0%,100%{transform:translate(0)}
+  20%{transform:translate(3px,0);opacity:.4}
+  35%{transform:translate(-3px,0);opacity:.8}
+  50%{transform:translate(2px,0);opacity:.2}
+  65%{transform:translate(-1px,0);opacity:.6}
+}
+@keyframes borderGlow{
+  0%,100%{border-color:var(--accent-pink);box-shadow:var(--glow-pink)}
+  50%{border-color:var(--accent-cyan);box-shadow:var(--glow-cyan)}
+}
+@keyframes shimmer{
+  0%{background-position:-200% 0}
+  100%{background-position:200% 0}
+}
+
+/* Glitch Text */
+.glitch-wrapper{
+  position:relative;display:inline-block
+}
+.glitch-layer{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  pointer-events:none
+}
+.glitch-layer.pink{
+  color:var(--accent-pink);
+  animation:glitchPink 4s infinite;
+  opacity:.6
+}
+.glitch-layer.cyan{
+  color:var(--accent-cyan);
+  animation:glitchCyan 3.5s infinite;
+  opacity:.6
+}
+
+/* Particles background (CSS) */
+.particles{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden
+}
+.particle{
+  position:absolute;width:3px;height:3px;
+  background:var(--accent-pink);border-radius:50%;
+  animation:particleFloat linear infinite;
+  opacity:.3
+}
+@keyframes particleFloat{
+  0%{transform:translateY(100vh) rotate(0deg);opacity:0}
+  10%{opacity:.4}
+  90%{opacity:.4}
+  100%{transform:translateY(-10vh) rotate(720deg);opacity:0}
+}
+
+/* Responsive */
+@media(max-width:992px){
+  .about-grid{grid-template-columns:1fr}
+  .contact-grid{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+  .nav-links{display:none;position:absolute;top:64px;left:0;right:0;
+    background:var(--nav-bg);backdrop-filter:blur(20px);
+    flex-direction:column;padding:16px;border-bottom:1px solid var(--border-color)
+  }
+  .nav-links.open{display:flex}
+  .hamburger{display:flex}
+  .hamburger.active span:nth-child(1){transform:rotate(45deg) translate(5px,5px)}
+  .hamburger.active span:nth-child(2){opacity:0}
+  .hamburger.active span:nth-child(3){transform:rotate(-45deg) translate(5px,-5px)}
+  .home-title{font-size:clamp(32px,12vw,56px)}
+  .floating-svg{display:none}
+  .about-stats{grid-template-columns:repeat(3,1fr)}
+  .tools-grid{grid-template-columns:1fr}
+  .portfolio-grid{grid-template-columns:1fr}
+  .services-grid{grid-template-columns:1fr}
+  .modal-content{padding:24px;margin:16px}
+}
+@media(max-width:480px){
+  nav{padding:0 16px}
+  .section{padding:80px 16px 40px}
+  .about-stats{grid-template-columns:1fr}
+  .stat-card{padding:16px}
+}
+</style>
+</head>
+<body>
+
+<!-- Loader -->
+<div id="loader">
+  <div class="spinner"></div>
+  <div class="spinner-text">ЗАГРУЗКА</div>
+</div>
+
+<!-- Overlays -->
+<div id="noise-overlay"></div>
+<div id="scanline-overlay"></div>
+
+<!-- Particles -->
+<div class="particles" id="particles"></div>
+
+<!-- Navbar -->
+<nav>
+  <a href="#" class="nav-logo" data-nav="home">
+    <svg viewBox="0 0 32 32" fill="none">
+      <rect x="4" y="8" width="24" height="16" rx="3" stroke="url(#lg)" stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="5" stroke="url(#lg)" stroke-width="1.2"/>
+      <circle cx="16" cy="16" r="2" fill="url(#lg)"/>
+      <rect x="9" y="6" width="14" height="3" rx="1" fill="url(#lg)" opacity=".6"/>
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="32" y2="32">
+          <stop stop-color="#ff00ff"/>
+          <stop offset="1" stop-color="#00ffff"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <span>ДАВИД</span>
+  </a>
+
+  <ul class="nav-links" id="navLinks">
+    <li><a href="#" data-nav="home" class="active">Главная</a></li>
+    <li><a href="#" data-nav="about">Обо мне</a></li>
+    <li><a href="#" data-nav="services">Услуги</a></li>
+    <li><a href="#" data-nav="portfolio">Портфолио</a></li>
+    <li><a href="#" data-nav="contact">Контакты</a></li>
+  </ul>
+
+  <div style="display:flex;align-items:center">
+    <button class="theme-toggle" id="themeToggle" aria-label="Переключить тему">🌙</button>
+    <button class="hamburger" id="hamburger" aria-label="Меню">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<!-- HOME -->
+<section id="home" class="section active">
+  <div id="three-container"></div>
+
+  <div class="floating-svg">
+    <svg viewBox="0 0 120 120" fill="none">
+      <rect x="10" y="20" width="100" height="70" rx="6" stroke="url(#fg)" stroke-width="2" opacity=".5"/>
+      <circle cx="60" cy="55" r="24" stroke="url(#fg)" stroke-width="2" opacity=".5"/>
+      <circle cx="60" cy="55" r="10" fill="url(#fg)" opacity=".3"/>
+      <rect x="20" y="14" width="80" height="10" rx="3" fill="url(#fg)" opacity=".3"/>
+      <circle cx="35" cy="90" r="3" fill="var(--accent-pink)" opacity=".4"/>
+      <circle cx="60" cy="94" r="3" fill="var(--accent-cyan)" opacity=".4"/>
+      <circle cx="85" cy="90" r="3" fill="var(--accent-pink)" opacity=".4"/>
+      <defs>
+        <linearGradient id="fg" x1="0" y1="0" x2="120" y2="120">
+          <stop stop-color="#ff00ff"/>
+          <stop offset="1" stop-color="#00ffff"/>
+        </linearGradient>
+      </defs>
+    </svg>
+  </div>
+
+  <div class="container">
+    <div class="home-badge">✦ ВИДЕОМОНТАЖ / MOTION DESIGN</div>
+    <h1 class="home-title">
+      <div class="glitch-wrapper">
+        <span class="glitch" style="font-size:inherit">ПРИВЕТ, Я ДАВИД</span>
+        <span class="glitch-layer pink" aria-hidden="true">ПРИВЕТ, Я ДАВИД</span>
+        <span class="glitch-layer cyan" aria-hidden="true">ПРИВЕТ, Я ДАВИД</span>
+      </div>
+    </h1>
+    <p class="home-subtitle">
+      Создаю <span>эдиты</span>, которые запоминаются.<br>
+      Монтаж • Цветокоррекция • VFX
+    </p>
+    <button class="home-cta" id="orderBtn">▸ Заказать эдит</button>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="section">
+  <div class="container">
+    <div class="section-header reveal">
+      <h2>Обо мне</h2>
+      <p>Кто стоит за объективом</p>
+    </div>
+    <div class="about-grid">
+      <div class="about-text">
+        <p class="reveal">
+          <strong>Давид</strong> — видеомонтажёр и motion-дизайнер с опытом работы 
+          более 5 лет. Специализируюсь на создании динамичных эдитов, 
+          музыкальных клипов, рекламных тизеров и контента для соцсетей.
+        </p>
+        <p class="reveal">
+          Мой стиль — это сочетание агрессивного монтажа, плавной цветокоррекции 
+          и визуальных эффектов. Работаю в жанрах от киберпанка до минимализма. 
+          Каждый проект — это история, рассказанная через кадры, ритм и цвет.
+        </p>
+        <p class="reveal">
+          Владею всеми основными инструментами постпродакшна. Постоянно 
+          изучаю новые техники и слежу за трендами индустрии.
+        </p>
+        <div class="about-stats reveal">
+          <div class="stat-card">
+            <div class="stat-number">5+</div>
+            <div class="stat-label">Лет опыта</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number">200+</div>
+            <div class="stat-label">Проектов</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-number">50+</div>
+            <div class="stat-label">Клиентов</div>
+          </div>
+        </div>
+      </div>
+      <div class="about-tools reveal">
+        <h3>⚙️ Инструменты</h3>
+        <div class="tools-grid">
+          <div class="tool-item"><span class="icon">🎬</span> Adobe After Effects</div>
+          <div class="tool-item"><span class="icon">✂️</span> Adobe Premiere Pro</div>
+          <div class="tool-item"><span class="icon">🎨</span> DaVinci Resolve</div>
+          <div class="tool-item"><span class="icon">📐</span> Blender 3D</div>
+          <div class="tool-item"><span class="icon">🌀</span> Cinema 4D</div>
+          <div class="tool-item"><span class="icon">🔊</span> FL Studio / Audition</div>
+          <div class="tool-item"><span class="icon">✨</span> Trapcode Suite</div>
+          <div class="tool-item"><span class="icon">🖌️</span> Photoshop / Illustrator</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section id="services" class="section">
+  <div class="container">
+    <div class="section-header reveal">
+      <h2>Услуги</h2>
+      <p>Что я могу для тебя сделать</p>
+    </div>
+    <div class="services-grid">
+      <div class="service-card reveal">
+        <span class="service-icon">🎞️</span>
+        <h3>Видеомонтаж</h3>
+        <p>Профессиональный монтаж любой сложности: от рилсов до музыкальных клипов. Работа с ритмом, динамикой, переходы, J-cuts, L-cuts.</p>
+        <span class="service-tag">от 1500₽</span>
+      </div>
+      <div class="service-card reveal">
+        <span class="service-icon">🎨</span>
+        <h3>Цветокоррекция</h3>
+        <p>Color grading и color correction в DaVinci Resolve. Создание уникальной цветовой палитры под ваш проект. Look reference, moodboards.</p>
+        <span class="service-tag">от 1000₽</span>
+      </div>
+      <div class="service-card reveal">
+        <span class="service-icon">⚡</span>
+        <h3>Ретайминг</h3>
+        <p>Speed ramping, slow-mo, time remapping. Плавные ускорения и замедления, Twixtor, Optical Flow для идеальной плавности.</p>
+        <span class="service-tag">от 800₽</span>
+      </div>
+      <div class="service-card reveal">
+        <span class="service-icon">💥</span>
+        <h3>Спецэффекты (VFX)</h3>
+        <p>Экшн-эффекты, частицы, взрывы, световые вспышки, глитчи, переходы. Всё, что делает кадр зрелищным.</p>
+        <span class="service-tag">от 2000₽</span>
+      </div>
+      <div class="service-card reveal">
+        <span class="service-icon">🧊</span>
+        <h3>2D / 3D-графика</h3>
+        <p>Моушн-дизайн, 2D-анимация, 3D-титры, низкополигональные объекты, абстрактные 3D-сцены в Cinema 4D и Blender.</p>
+        <span class="service-tag">от 2500₽</span>
+      </div>
+      <div class="service-card reveal">
+        <span class="service-icon">🎵</span>
+        <h3>Звуковой дизайн</h3>
+        <p>Саунд-дизайн, подбор музыки, сведение, звуковые эффекты (foley), обработка голоса, синхронизация звука с видео.</p>
+        <span class="service-tag">от 1000₽</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PORTFOLIO -->
+<section id="portfolio" class="section">
+  <div class="container">
+    <div class="section-header reveal">
+      <h2>Портфолио</h2>
+      <p>Примеры моих работ</p>
+    </div>
+    <div class="portfolio-grid">
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#1a0033,#3d0066);color:#ff44aa">🎵</div>
+        <div class="portfolio-overlay">
+          <div class="cat">Музыкальный клип</div>
+          <h3>NEON DREAMS</h3>
+          <p>Клип для электронного проекта. Полный цикл: монтаж, цвет, VFX.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#002233,#006688);color:#00ffff">🎬</div>
+        <div class="portfolio-overlay">
+          <div class="cat">Тизер / Промо</div>
+          <h3>CYBER CITY</h3>
+          <p>Рекламный тизер в стиле киберпанк. 3D-графика + монтаж.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#1a0033,#660066);color:#ff00ff">📱</div>
+        <div class="portfolio-overlay">
+          <div class="cat">Instagram Reels</div>
+          <h3>TRENDING EDITS</h3>
+          <p>Серия рилсов для блогера. Динамичный монтаж, трендовые переходы.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#0d0d2b,#2d1b69);color:#7b2ffc">⚡</div>
+        <div class="portfolio-overlay">
+          <div class="cat">TikTok</div>
+          <h3>VIRAL PACK</h3>
+          <p>Набор вирусных видео для TikTok с эффектами и ретаймингом.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#001122,#004466);color:#00aaff">🏙️</div>
+        <div class="portfolio-overlay">
+          <div class="cat">Свадебный клип</div>
+          <h3>ETERNITY</h3>
+          <p>Романтический свадебный клип с кинематографичной цветокоррекцией.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+      <div class="portfolio-item reveal">
+        <div class="portfolio-thumb" style="background:linear-gradient(135deg,#1a1a2e,#16213e);color:#ff4444">🔥</div>
+        <div class="portfolio-overlay">
+          <div class="cat">Экшн-ролик</div>
+          <h3>ADRENALINE</h3>
+          <p>Экшн-монтаж спортивного события. Динамика, слоу-мо, саунд-дизайн.</p>
+        </div>
+        <div class="play-badge">▶</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact" class="section">
+  <div class="container">
+    <div class="section-header reveal">
+      <h2>Контакты</h2>
+      <p>Свяжись со мной для сотрудничества</p>
+    </div>
+    <div class="contact-grid">
+      <div class="contact-info reveal">
+        <h3>Давай работать вместе ✦</h3>
+        <p>Открыт к предложениям о сотрудничестве. Пиши в любой мессенджер — отвечаю быстро!</p>
+        <div class="social-links">
+          <a href="https://t.me/david_editor" target="_blank" class="social-link" rel="noopener">
+            <span class="s-icon">✈️</span>
+            <div><div class="s-label">Telegram</div><div class="s-handle">@david_editor</div></div>
+          </a>
+          <a href="https://instagram.com/david_editor" target="_blank" class="social-link" rel="noopener">
+            <span class="s-icon">📸</span>
+            <div><div class="s-label">Instagram</div><div class="s-handle">@david_editor</div></div>
+          </a>
+          <a href="https://wa.me/79123456789" target="_blank" class="social-link" rel="noopener">
+            <span class="s-icon">💬</span>
+            <div><div class="s-label">WhatsApp</div><div class="s-handle">+7 (912) 345-67-89</div></div>
+          </a>
+          <a href="mailto:david.edit@example.com" target="_blank" class="social-link" rel="noopener">
+            <span class="s-icon">✉️</span>
+            <div><div class="s-label">Email</div><div class="s-handle">david.edit@example.com</div></div>
+          </a>
+        </div>
+      </div>
+
+      <div class="reveal">
+        <div class="contact-form" style="animation:borderGlow 3s ease-in-out infinite">
+          <h3>📋 Быстрая заявка</h3>
+          <form id="quickForm">
+            <div class="form-group">
+              <label for="qName">Ваше имя</label>
+              <input type="text" id="qName" placeholder="Как к вам обращаться?" required>
+            </div>
+            <div class="form-group">
+              <label for="qContact">Telegram / WhatsApp / Email</label>
+              <input type="text" id="qContact" placeholder="@username или +7..." required>
+            </div>
+            <div class="form-group">
+              <label for="qService">Тип услуги</label>
+              <select id="qService">
+                <option>Видеомонтаж</option>
+                <option>Цветокоррекция</option>
+                <option>Ретайминг</option>
+                <option>Спецэффекты (VFX)</option>
+                <option>2D / 3D-графика</option>
+                <option>Звуковой дизайн</option>
+                <option>Комплексная работа</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="qDesc">Описание задачи</label>
+              <textarea id="qDesc" placeholder="Расскажите о проекте..." required></textarea>
+            </div>
+            <button type="submit" class="submit-btn">✉️ Отправить заявку</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MODAL -->
+<div id="order-modal">
+  <div class="modal-content">
+    <button class="modal-close" id="modalClose">✕</button>
+    <h2>Заказать эдит</h2>
+    <p>Заполни форму — я свяжусь с тобой в ближайшее время</p>
+
+    <form id="orderForm">
+      <div class="form-group">
+        <label for="name">Имя</label>
+        <input type="text" id="name" placeholder="Твоё имя" required>
+      </div>
+      <div class="form-group">
+        <label for="contact">Контакты</label>
+        <input type="text" id="contact" placeholder="Telegram / WhatsApp / Email" required>
+      </div>
+      <div class="form-group">
+        <label for="service">Что нужно сделать?</label>
+        <select id="service">
+          <option>Видеомонтаж</option>
+          <option>Цветокоррекция</option>
+          <option>Ретайминг</option>
+          <option>Спецэффекты (VFX)</option>
+          <option>2D / 3D-графика</option>
+          <option>Звуковой дизайн</option>
+          <option>Комплексная работа</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="desc">Описание</label>
+        <textarea id="desc" placeholder="Опиши проект: хронометраж, стиль, референсы..." required></textarea>
+      </div>
+      <button type="submit" class="submit-btn">✨ Отправить</button>
+    </form>
+
+    <div class="modal-success" id="modalSuccess">
+      <div class="check">✓</div>
+      <h3>Заявка отправлена!</h3>
+      <p>Спасибо! Я свяжусь с тобой в ближайшее время.</p>
+      <button class="home-cta" id="successClose" style="margin-top:12px">Отлично</button>
+    </div>
+  </div>
+</div>
+
+<!-- Three.js & App Script -->
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// === THREE.JS SCENE ===
+let scene, camera, renderer, composer, torusKnot, bloomPass;
+
+function initThree() {
+  const container = document.getElementById('three-container');
+  if (!container) return;
+
+  scene = new THREE.Scene();
+
+  camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.z = 5;
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ReinhardToneMapping;
+  container.appendChild(renderer.domElement);
+
+  // Bloom
+  composer = new EffectComposer(renderer);
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
+
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(container.clientWidth, container.clientHeight),
+    0.6, 0.2, 0.1
+  );
+  composer.addPass(bloomPass);
+
+  // TorusKnot
+  const geometry = new THREE.TorusKnotGeometry(1.2, 0.35, 128, 16);
+  const material = new THREE.MeshStandardMaterial({
+    color: 0xff00ff,
+    emissive: 0xff00ff,
+    emissiveIntensity: 1.2,
+    roughness: 0.25,
+    metalness: 0.8,
+    wireframe: false
+  });
+  torusKnot = new THREE.Mesh(geometry, material);
+  scene.add(torusKnot);
+
+  // Wireframe overlay
+  const wireMat = new THREE.MeshBasicMaterial({
+    color: 0x00ffff,
+    wireframe: true,
+    transparent: true,
+    opacity: 0.15
+  });
+  const wireframe = new THREE.Mesh(geometry.clone(), wireMat);
+  wireframe.scale.set(1.01, 1.01, 1.01);
+  scene.add(wireframe);
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0x222244, 0.5);
+  scene.add(ambientLight);
+
+  const light1 = new THREE.PointLight(0xff00ff, 2, 10);
+  light1.position.set(3, 2, 4);
+  scene.add(light1);
+
+  const light2 = new THREE.PointLight(0x00ffff, 2, 10);
+  light2.position.set(-3, -1, 3);
+  scene.add(light2);
+
+  const light3 = new THREE.PointLight(0x7b2ffc, 1.5, 10);
+  light3.position.set(0, 3, 2);
+  scene.add(light3);
+
+  // Particles in Three.js
+  const particleCount = 1000;
+  const particleGeo = new THREE.BufferGeometry();
+  const positions = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount * 3; i++) {
+    positions[i] = (Math.random() - 0.5) * 20;
+  }
+  particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const particleMat = new THREE.PointsMaterial({
+    color: 0x8888ff,
+    size: 0.02,
+    transparent: true,
+    opacity: 0.6
+  });
+  const particles = new THREE.Points(particleGeo, particleMat);
+  scene.add(particles);
+
+  // Resize
+  window.addEventListener('resize', onResize);
+}
+
+function onResize() {
+  const container = document.getElementById('three-container');
+  if (!container || !camera || !renderer) return;
+  const w = container.clientWidth;
+  const h = container.clientHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  if (composer) composer.setSize(w, h);
+}
+
+function animateThree() {
+  if (!composer || !torusKnot) return;
+  requestAnimationFrame(animateThree);
+  const t = Date.now() * 0.0006;
+  torusKnot.rotation.x = t;
+  torusKnot.rotation.y = t * 0.7;
+  torusKnot.position.y = Math.sin(t * 0.5) * 0.2;
+  composer.render();
+}
+
+// === PARTICLES (CSS) ===
+function createCSSParticles() {
+  const container = document.getElementById('particles');
+  if (!container) return;
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.left = Math.random() * 100 + '%';
+    p.style.width = (2 + Math.random() * 3) + 'px';
+    p.style.height = p.style.width;
+    p.style.animationDuration = (10 + Math.random() * 20) + 's';
+    p.style.animationDelay = (Math.random() * 20) + 's';
+    p.style.background = ['var(--accent-pink)','var(--accent-cyan)','var(--accent-purple)'][Math.floor(Math.random() * 3)];
+    container.appendChild(p);
+  }
+}
+
+// === THEME TOGGLE ===
+function initTheme() {
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeToggle');
+  if (!btn) return;
+  btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+  btn.addEventListener('click', () => {
+    const curr = document.documentElement.getAttribute('data-theme');
+    const next = curr === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+    btn.textContent = next === 'dark' ? '🌙' : '☀️';
+  });
+}
+
+// === NAVIGATION ===
+function initNav() {
+  const links = document.querySelectorAll('[data-nav]');
+  const sections = document.querySelectorAll('.section');
+  const hamburger = document.getElementById('hamburger');
+  const navLinks = document.getElementById('navLinks');
+
+  function isVisible(el) {
+    const rect = el.getBoundingClientRect();
+    return rect.top < window.innerHeight - 50 && rect.bottom > 0;
+  }
+
+  function showSection(id) {
+    sections.forEach(s => s.classList.remove('active'));
+    const target = document.getElementById(id);
+    if (target) target.classList.add('active');
+
+    links.forEach(l => l.classList.remove('active'));
+    document.querySelectorAll(`[data-nav="${id}"]`).forEach(l => l.classList.add('active'));
+
+    navLinks?.classList.remove('open');
+    hamburger?.classList.remove('active');
+
+    // Retrigger reveal animations
+    if (target) {
+      target.querySelectorAll('.reveal').forEach(el => {
+        if (isVisible(el)) el.classList.add('visible');
+      });
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  links.forEach(link => {
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      const id = link.getAttribute('data-nav');
+      showSection(id);
+    });
+  });
+
+  hamburger?.addEventListener('click', () => {
+    navLinks?.classList.toggle('open');
+    hamburger?.classList.toggle('active');
+  });
+}
+
+// === MODAL ===
+function initModal() {
+  const modal = document.getElementById('order-modal');
+  const openBtns = document.querySelectorAll('#orderBtn, #orderBtn2');
+  const closeBtn = document.getElementById('modalClose');
+  const orderForm = document.getElementById('orderForm');
+  const successClose = document.getElementById('successClose');
+  const success = document.getElementById('modalSuccess');
+  const quickForm = document.getElementById('quickForm');
+
+  function openModal() {
+    modal?.classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeModal() {
+    modal?.classList.remove('open');
+    document.body.style.overflow = '';
+    orderForm?.reset();
+    orderForm?.style.removeProperty('display');
+    success?.classList.remove('show');
+  }
+
+  openBtns.forEach(b => b?.addEventListener('click', openModal));
+  closeBtn?.addEventListener('click', closeModal);
+  modal?.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  successClose?.addEventListener('click', closeModal);
+
+  orderForm?.addEventListener('submit', e => {
+    e.preventDefault();
+    orderForm.style.display = 'none';
+    success?.classList.add('show');
+  });
+
+  quickForm?.addEventListener('submit', e => {
+    e.preventDefault();
+    const btn = quickForm.querySelector('.submit-btn');
+    btn.textContent = '✓ Отправлено!';
+    btn.style.background = 'linear-gradient(135deg,#00ff00,#00aa00)';
+    setTimeout(() => {
+      btn.textContent = '✉️ Отправить заявку';
+      btn.style.background = '';
+      quickForm.reset();
+    }, 2000);
+  });
+}
+
+// === INTERSECTION OBSERVER (Reveal) ===
+function initReveal() {
+  const els = document.querySelectorAll('.reveal');
+  const obs = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+      }
+    });
+  }, { threshold: 0.15, rootMargin: '0px 0px -50px 0px' });
+  els.forEach(el => obs.observe(el));
+}
+
+// === LOADER ===
+function hideLoader() {
+  const loader = document.getElementById('loader');
+  if (loader) setTimeout(() => loader.classList.add('hidden'), 600);
+}
+
+// === INIT ===
+document.addEventListener('DOMContentLoaded', () => {
+  createCSSParticles();
+  initTheme();
+  initNav();
+  initModal();
+  initReveal();
+  initThree();
+  animateThree();
+  hideLoader();
+});
+
+// Ensure home is shown on load with reveal animations
+window.addEventListener('load', () => {
+  const nav = document.querySelector('[data-nav="home"]');
+  if (nav) nav.click();
+});
+</script>
+
+</body>
+</html>
